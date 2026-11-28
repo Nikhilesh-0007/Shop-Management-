@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Package, Users, LogOut, Menu } from "lucide-react";
+import { Package, Users, Menu } from "lucide-react";
 
-export default function AdminLayout({ children, onLogout }) {
+interface AdminLayoutProps {
+  children: React.ReactNode;
+}
+
+export default function AdminLayout({ children }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [location] = useLocation();
 
@@ -11,13 +15,8 @@ export default function AdminLayout({ children, onLogout }) {
     { id: "customers", label: "Customers", icon: Users, path: "/admin/customers" },
   ];
 
-  const handleLogout = () => {
-    localStorage.removeItem('isLoggedIn');
-    window.location.href = '/';
-  };
-
-  const currentPage = menuItems.find(item => item.path === location);
-  const pageTitle = currentPage?.label || "Dashboard";
+  const currentPage = menuItems.find(item => item.path === location || (item.path === "/admin/orders" && (location === "/" || location === "/orders")));
+  const pageTitle = currentPage?.label || "Order Form";
 
   return (
     <div className="flex h-screen bg-gray-50">
@@ -34,14 +33,14 @@ export default function AdminLayout({ children, onLogout }) {
         <nav className="flex-1 px-3 py-4">
           {menuItems.map((item) => {
             const Icon = item.icon;
-            const isActive = location === item.path;
+            const isActive = location === item.path || (item.path === "/admin/orders" && (location === "/" || location === "/orders"));
             return (
               <Link
                 key={item.id}
                 href={item.path}
                 className={`w-full flex items-center space-x-3 px-3 py-2 mb-1 rounded text-left ${
                   isActive
-                    ? "bg-blue-100 text-blue-700"
+                    ? "bg-blue-100 text-blue-700 font-medium"
                     : "text-gray-600 hover:bg-gray-100"
                 }`}
                 onClick={() => setSidebarOpen(false)}
@@ -52,20 +51,10 @@ export default function AdminLayout({ children, onLogout }) {
             );
           })}
         </nav>
-
-        <div className="p-4 border-t">
-          <button
-            className="w-full flex items-center justify-center space-x-2 px-4 py-2 border rounded hover:bg-gray-50"
-            onClick={handleLogout}
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Logout</span>
-          </button>
-        </div>
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
         <header className="bg-white shadow-sm h-16 flex items-center justify-between px-6">
           <div className="flex items-center space-x-4">

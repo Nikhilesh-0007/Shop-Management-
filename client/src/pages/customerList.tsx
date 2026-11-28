@@ -43,6 +43,8 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { storage } from "@/lib/storage";
+import { printOrderPDF } from "@/lib/pdfGenerator";
 
 const BOX_TYPES = ["Top-Bottom", "Magnet", "Ribbon"];
 const BOX_PRINT_TYPES = ["Plain", "Printed"];
@@ -130,14 +132,11 @@ export default function CustomerList() {
   const [editOrderItems, setEditOrderItems] = useState<OrderItem[]>([]);
   const [editOrderLoading, setEditOrderLoading] = useState(false);
 
-  const fetchCustomers = async () => {
+  const fetchCustomers = () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/customers");
-      if (!res.ok) throw new Error("Failed to fetch customers");
-      const data = await res.json();
-      const list: Customer[] = data.customers || [];
-      setCustomers(list);
+      const list = storage.getCustomers();
+      setCustomers(list as any);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
@@ -145,35 +144,38 @@ export default function CustomerList() {
     }
   };
 
-  const fetchCustomerOrders = async (customerId: number) => {
+  const fetchCustomerOrders = (customerId: number) => {
     try {
-      const res = await fetch(`/api/customers/${customerId}/orders`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const orders: Order[] = data.orders || [];
+      const orders = storage.getOrdersByCustomerId(customerId);
       setCustomers((prev) =>
         prev.map((c) =>
           c.id === customerId
             ? {
                 ...c,
-                orders,
+                orders: orders as any,
                 orderCount: orders.length,
               }
             : c
         )
       );
-    } catch {}
+    } catch { }
   };
 
   const handlePrintOrder = async (orderId: number) => {
     setPrintingOrderId(orderId);
     try {
-      const res = await fetch(`/api/orders/${orderId}/print`);
-      if (!res.ok) throw new Error("Failed to generate PDF");
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const w = window.open(url, "_blank");
-      if (w) w.onload = () => setTimeout(() => { w.print(); URL.revokeObjectURL(url); }, 500);
+      const order = storage.getOrderById(orderId);
+      if (!order) throw new Error("Order not found");
+      const customer = storage.getCustomerById(order.customerId);
+      await printOrderPDF(
+        {
+          customerName: customer?.name || order.customerName || "Customer",
+          phoneNumber: customer?.phone || order.phoneNumber || "",
+          orderDate: order.orderDate,
+          items: (order.items as any) || [],
+        },
+        order.id
+      );
     } catch (err: any) {
       toast({ title: "Print Error", description: err.message, variant: "destructive" });
     } finally {
@@ -181,32 +183,11 @@ export default function CustomerList() {
     }
   };
 
-  const openEditOrder = async (order: Order) => {
-    if (order.items) {
-      setEditOrder(order);
-      setEditOrderItems(order.items);
-      return;
-    }
-    try {
-      const res = await fetch(`/api/orders/${order.id}`);
-      if (!res.ok) throw new Error("Failed to fetch order");
-      const data = await res.json();
-      const rawItems = data.items || data.order?.items || [];
-      const items: OrderItem[] = rawItems.map((it: any) => {
-        let parsed: any = {};
-        try { parsed = typeof it.itemData === 'string' ? JSON.parse(it.itemData) : (it.itemData || {}); } catch {}
-        return {
-          ...parsed,
-          itemType: it.itemType || it.item_type || parsed.itemType || "box",
-          quantity: it.quantity ?? parsed.quantity ?? 1,
-          price: it.price ?? parsed.price ?? 0,
-        };
-      });
-      setEditOrder({ ...order, items });
-      setEditOrderItems(items);
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    }
+  const openEditOrder = (order: Order) => {
+    const fullOrder = storage.getOrderById(order.id) || order;
+    const items: OrderItem[] = (fullOrder.items as any) || [];
+    setEditOrder(fullOrder as any);
+    setEditOrderItems(items);
   };
 
   const updateItem = (index: number, field: string, value: any) => {
@@ -224,16 +205,14 @@ export default function CustomerList() {
     setEditOrderItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSaveOrder = async () => {
+  const handleSaveOrder = () => {
     if (!editOrder) return;
     setEditOrderLoading(true);
     try {
-      const res = await fetch(`/api/orders/${editOrder.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: editOrderItems, orderDate: editOrder.orderDate }),
+      storage.updateOrder(editOrder.id, {
+        orderDate: editOrder.orderDate,
+        items: editOrderItems as any,
       });
-      if (!res.ok) throw new Error("Failed to update order");
       const totalAmount = editOrderItems.reduce((s, it) => s + it.price * it.quantity, 0);
       setCustomers((prev) =>
         prev.map((c) => ({
@@ -267,16 +246,11 @@ export default function CustomerList() {
     setEditPhone(customer.phone);
   };
 
-  const handleEdit = async () => {
+  const handleEdit = () => {
     if (!editCustomer) return;
     setEditLoading(true);
     try {
-      const res = await fetch(`/api/customers/${editCustomer.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName, phone: editPhone }),
-      });
-      if (!res.ok) throw new Error("Failed to update customer");
+      storage.updateCustomer(editCustomer.id, editName, editPhone);
       setCustomers((prev) =>
         prev.map((c) =>
           c.id === editCustomer.id ? { ...c, name: editName, phone: editPhone } : c
@@ -291,12 +265,11 @@ export default function CustomerList() {
     }
   };
 
-  const handleDeleteOrder = async () => {
+  const handleDeleteOrder = () => {
     if (!deleteOrderId) return;
     setDeleteOrderLoading(true);
     try {
-      const res = await fetch(`/api/orders/${deleteOrderId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete order");
+      storage.deleteOrder(deleteOrderId);
       setCustomers((prev) => prev.map((c) => ({
         ...c,
         orders: c.orders?.filter((o) => o.id !== deleteOrderId),

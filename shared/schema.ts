@@ -50,10 +50,10 @@ export const bagItemSchema = z.object({
   price: z.number().nonnegative("Price must be non-negative"),
 });
 
-export const orderItemSchema = z.union([
-  boxItemSchema.passthrough(),
-  envelopeItemSchema.passthrough(),
-  bagItemSchema.passthrough(),
+export const orderItemSchema = z.discriminatedUnion("itemType", [
+  boxItemSchema,
+  envelopeItemSchema,
+  bagItemSchema,
 ]);
 
 export const createOrderSchema = z.object({

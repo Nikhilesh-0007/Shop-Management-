@@ -38,6 +38,13 @@ const ROPE_COLORS = ["Gold", "Black", "White", "Other"];
 const RIBBON_COLORS = ["Gold", "Black", "White", "Red", "Other"];
 const LAMINATION_TYPES = ["Gloss", "Matte"];
 
+interface FormValues {
+  customerName: string;
+  phoneNumber: string;
+  orderDate: string;
+  items: Array<any>;
+}
+
 export default function Home() {
   const { toast } = useToast();
   const [successData, setSuccessData] = useState<CreateOrderResponse | null>(null);
@@ -68,8 +75,8 @@ export default function Home() {
     setCustomSizeDialog(false);
   };
 
-  const form = useForm<CreateOrderInput>({
-    resolver: zodResolver(createOrderSchema),
+  const form = useForm<FormValues>({
+    resolver: (zodResolver as any)(createOrderSchema),
     defaultValues: {
       customerName: "",
       phoneNumber: "",
