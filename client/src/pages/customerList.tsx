@@ -151,10 +151,10 @@ export default function CustomerList() {
         prev.map((c) =>
           c.id === customerId
             ? {
-                ...c,
-                orders: orders as any,
-                orderCount: orders.length,
-              }
+              ...c,
+              orders: orders as any,
+              orderCount: orders.length,
+            }
             : c
         )
       );

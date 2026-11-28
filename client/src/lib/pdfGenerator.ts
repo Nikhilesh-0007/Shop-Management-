@@ -100,8 +100,64 @@ function drawHRule(page: any, y: number, thickness = 1) {
   });
 }
 
-function buildDetails(item: OrderItemRecord, data: any): string[] {
+function wrapText(text: string, font: any, size: number, maxWidth: number): string[] {
+  if (!text) return [];
+  const rawLines = String(text).split(/\r?\n/);
+  const result: string[] = [];
+
+  for (const rawLine of rawLines) {
+    if (!rawLine.trim()) {
+      result.push("");
+      continue;
+    }
+    const words = rawLine.split(/\s+/);
+    let currentLine = "";
+
+    for (const word of words) {
+      // Check if word itself exceeds maxWidth (e.g. continuous aaaaaaaaaa without spaces)
+      if (font.widthOfTextAtSize(word, size) > maxWidth) {
+        if (currentLine) {
+          result.push(currentLine);
+          currentLine = "";
+        }
+        // Break long word character-by-character
+        let sub = "";
+        for (let i = 0; i < word.length; i++) {
+          const char = word[i];
+          if (font.widthOfTextAtSize(sub + char, size) <= maxWidth) {
+            sub += char;
+          } else {
+            if (sub) result.push(sub);
+            sub = char;
+          }
+        }
+        if (sub) currentLine = sub;
+      } else {
+        const candidate = currentLine ? `${currentLine} ${word}` : word;
+        if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+          currentLine = candidate;
+        } else {
+          if (currentLine) result.push(currentLine);
+          currentLine = word;
+        }
+      }
+    }
+    if (currentLine) {
+      result.push(currentLine);
+    }
+  }
+  return result;
+}
+
+function buildDetails(
+  item: OrderItemRecord,
+  data: any,
+  font?: any,
+  maxWidth?: number
+): string[] {
   const lines: string[] = [];
+  const maxW = maxWidth || 220;
+
   if (item.itemType === "box") {
     if (data.boxType) lines.push(`Box Type: ${data.boxType}`);
     if (data.length || data.breadth || data.height)
@@ -110,7 +166,19 @@ function buildDetails(item: OrderItemRecord, data: any): string[] {
       );
     if (data.printType) lines.push(`Print Type: ${data.printType}`);
     if (data.color) lines.push(`Color: ${data.color}`);
-    if (data.details) lines.push(`Details: ${data.details}`);
+    if (data.details) {
+      if (font) {
+        const fullText = `Details: ${data.details}`;
+        const wrapped = wrapText(fullText, font, 9, maxW);
+        wrapped.forEach((wLine) => lines.push(wLine));
+      } else {
+        const raw = String(data.details).split(/\r?\n/);
+        raw.forEach((r, idx) => {
+          if (idx === 0) lines.push(`Details: ${r}`);
+          else lines.push(`  ${r}`);
+        });
+      }
+    }
   } else if (item.itemType === "envelope") {
     if (data.envelopeSize) lines.push(`Size: ${data.envelopeSize}`);
     if (
@@ -124,8 +192,15 @@ function buildDetails(item: OrderItemRecord, data: any): string[] {
     if (data.envelopeColor) lines.push(`Color: ${data.envelopeColor}`);
     if (data.envelopePrintMethod)
       lines.push(`Print Method: ${data.envelopePrintMethod}`);
-    if (data.envelopeCustomPrint)
-      lines.push(`Custom Print: ${data.envelopeCustomPrint}`);
+    if (data.envelopeCustomPrint) {
+      if (font) {
+        const fullText = `Custom Print: ${data.envelopeCustomPrint}`;
+        const wrapped = wrapText(fullText, font, 9, maxW);
+        wrapped.forEach((wLine) => lines.push(wLine));
+      } else {
+        lines.push(`Custom Print: ${data.envelopeCustomPrint}`);
+      }
+    }
   } else if (item.itemType === "bag") {
     if (data.bagSize) lines.push(`Bag Size: ${data.bagSize}`);
     if (data.bagSize === "Other" && (data.bagHeight || data.bagWidth))
@@ -297,7 +372,7 @@ export async function generateOrderPdfBytes(
       data = typeof item.itemData === "string" ? JSON.parse(item.itemData) : item.itemData;
     } catch { }
 
-    const detailLines = buildDetails(item, data);
+    const detailLines = buildDetails(item, data, regular, COL.qty.x - COL.details.x - 10);
     const cellH = Math.max(rowH, detailLines.length * detailLineH + 6);
     const rowY = y - 10;
 

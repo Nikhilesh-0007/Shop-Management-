@@ -56,7 +56,7 @@ export default function Home() {
         const merged = [...DEFAULT_BAG_SIZES.filter(s => s !== "Other"), ...custom.filter(s => !DEFAULT_BAG_SIZES.includes(s)), "Other"];
         return merged;
       }
-    } catch {}
+    } catch { }
     return DEFAULT_BAG_SIZES;
   });
   const [customSizeDialog, setCustomSizeDialog] = useState(false);
