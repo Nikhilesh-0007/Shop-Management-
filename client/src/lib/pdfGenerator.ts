@@ -295,7 +295,7 @@ export async function generateOrderPdfBytes(
     let data: any = {};
     try {
       data = typeof item.itemData === "string" ? JSON.parse(item.itemData) : item.itemData;
-    } catch {}
+    } catch { }
 
     const detailLines = buildDetails(item, data);
     const cellH = Math.max(rowH, detailLines.length * detailLineH + 6);
@@ -358,7 +358,7 @@ export async function generateOrderPdfBytes(
       let data: any = {};
       try {
         data = typeof item.itemData === "string" ? JSON.parse(item.itemData) : item.itemData;
-      } catch {}
+      } catch { }
       const L = parseFloat(data.length) || 0;
       const B = parseFloat(data.breadth) || 0;
       const Ht = parseFloat(data.height) || 0;
@@ -512,7 +512,7 @@ export async function printOrderPDF(
   }));
 
   const pdfBytes = await generateOrderPdfBytes(order, customer, items);
-  const pdfBlob = new Blob([pdfBytes], { type: "application/pdf" });
+  const pdfBlob = new Blob([pdfBytes as any], { type: "application/pdf" });
   const pdfUrl = URL.createObjectURL(pdfBlob);
 
   const printWindow = window.open(pdfUrl, "_blank");
@@ -565,7 +565,7 @@ export async function downloadOrderPDF(
   }));
 
   const pdfBytes = await generateOrderPdfBytes(order, customer, items);
-  const pdfBlob = new Blob([pdfBytes], { type: "application/pdf" });
+  const pdfBlob = new Blob([pdfBytes as any], { type: "application/pdf" });
   const pdfUrl = URL.createObjectURL(pdfBlob);
 
   const a = document.createElement("a");
