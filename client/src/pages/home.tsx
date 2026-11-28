@@ -24,6 +24,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { createOrderSchema, type CreateOrderInput, type CreateOrderResponse, ItemType } from "@shared/schema";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { storage } from "@/lib/storage";
+import { printOrderPDF } from "@/lib/pdfGenerator";
 
 const BOX_TYPES = ["Top-Bottom", "Magnet", "Ribbon"];
 const BOX_PRINT_TYPES = ["Plain", "Printed"];
@@ -93,28 +95,42 @@ export default function Home() {
   const handleSubmit = async (data: CreateOrderInput) => {
     setIsLoading(true);
     try {
-      const response = await fetch("/api/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+      // Save order and customer directly into localStorage
+      const { customer, order } = storage.createOrder(data);
+
+      toast({
+        title: "Order Created Successfully",
+        description: `Order #${order.id} saved for ${customer.name}. Opening PDF for print.`,
       });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Server error: ${response.status} - ${errorText}`);
-      }
+      // Generate & open PDF directly client-side
+      await printOrderPDF(data, order.id);
 
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-
-      toast({ title: "Order Created Successfully", description: "Opening PDF for print." });
-
-      const w = window.open(url, "_blank");
-      if (w) w.onload = () => setTimeout(() => { w.print(); URL.revokeObjectURL(url); }, 500);
-
-      form.reset();
+      form.reset({
+        customerName: "",
+        phoneNumber: "",
+        orderDate: new Date().toISOString().split("T")[0],
+        items: [
+          {
+            itemType: "box",
+            boxType: "",
+            length: undefined,
+            breadth: undefined,
+            height: undefined,
+            printType: "",
+            color: "",
+            details: "",
+            quantity: undefined,
+            price: undefined,
+          },
+        ],
+      });
     } catch (error: any) {
-      toast({ title: "Error Creating Order", description: error.message || "Something went wrong.", variant: "destructive" });
+      toast({
+        title: "Error Creating Order",
+        description: error.message || "Something went wrong.",
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }
